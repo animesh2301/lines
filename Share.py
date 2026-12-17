@@ -72,3 +72,25 @@ if first:
     print(f"5. Downloaded '{first['name']}' ({len(content)} bytes) to this folder")
 else:
     print("5. No file in this folder to test a download")
+
+
+
+
+USERNAME = "<integration user email>"
+PASSWORD = "<password>"
+
+r = requests.post(
+    f"https://login.microsoftonline.com/{TENANT_ID}/oauth2/v2.0/token",
+    data={"client_id": CLIENT_ID,
+          "client_secret": CLIENT_SECRET,
+          "username": USERNAME,
+          "password": PASSWORD,
+          "scope": "https://graph.microsoft.com/.default",
+          "grant_type": "password"},
+    timeout=60)
+if not r.ok:
+    raise SystemExit(f"Token failed -> {r.status_code}: {r.text}")
+token = r.json()["access_token"]
+payload = token.split(".")[1]
+claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+print(f"1. Token OK - user {claims.get('upn')}, delegated permissions: {claims.get('scp')}")
