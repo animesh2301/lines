@@ -1,22 +1,20 @@
 """
 Local test: can our app registration reach the client's SharePoint site?
-
-Set these before running (PowerShell: $env:SP_TENANT_ID = "..."):
-  SP_TENANT_ID      client's Entra tenant id
-  SP_CLIENT_ID      app registration (client) id
-  SP_CLIENT_SECRET  app registration secret
-  SP_SITE_URL       e.g. https://contoso.sharepoint.com/sites/DocSolutions
-  SP_LIBRARY        optional - document library name (default: the site's main one)
-  SP_FOLDER         optional - folder path inside the library, e.g. Invoices/2026
-
-Run:  python test_sharepoint_connection.py
+Fill in the values below and run:  python test_sharepoint_hardcoded.py
+Testing only - don't commit or share this file with the secret in it.
 """
 import base64
 import json
-import os
 from urllib.parse import urlparse
 
 import requests
+
+TENANT_ID = "<tenant id>"
+CLIENT_ID = "<client id>"
+CLIENT_SECRET = "<client secret>"
+SITE_URL = "https://duraserv.sharepoint.com/sites/Sandbox"
+LIBRARY = "Vendors"     # library display name or URL name; "" = the site's main library
+FOLDER = ""             # folder inside the library, e.g. "Invoices/2026"; "" = top level
 
 GRAPH = "https://graph.microsoft.com/v1.0"
 
@@ -30,9 +28,9 @@ def get(url, token):
 
 # 1. Token (client credentials)
 r = requests.post(
-    f"https://login.microsoftonline.com/{os.environ['SP_TENANT_ID']}/oauth2/v2.0/token",
-    data={"client_id": os.environ["SP_CLIENT_ID"],
-          "client_secret": os.environ["SP_CLIENT_SECRET"],
+    f"https://login.microsoftonline.com/{TENANT_ID}/oauth2/v2.0/token",
+    data={"client_id": CLIENT_ID,
+          "client_secret": CLIENT_SECRET,
           "scope": "https://graph.microsoft.com/.default",
           "grant_type": "client_credentials"},
     timeout=60)
@@ -44,21 +42,20 @@ roles = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
 print(f"1. Token OK - permissions in token: {roles}")
 
 # 2. Site
-site_url = urlparse(os.environ["SP_SITE_URL"])
+site_url = urlparse(SITE_URL)
 site = get(f"{GRAPH}/sites/{site_url.hostname}:{site_url.path.rstrip('/')}", token).json()
 print(f"2. Site OK - {site['displayName']} ({site['id']})")
 
 # 3. Document libraries
 drives = get(f"{GRAPH}/sites/{site['id']}/drives", token).json()["value"]
-print("3. Libraries:", [d["name"] for d in drives])
-library = os.environ.get("SP_LIBRARY")
-drive = next((d for d in drives if d["name"] == library), None) if library else \
-    get(f"{GRAPH}/sites/{site['id']}/drive", token).json()
+print("3. Libraries:", [(d["name"], d["webUrl"]) for d in drives])
+drive = next((d for d in drives if LIBRARY in (d["name"], d["webUrl"].rstrip("/").split("/")[-1])),
+             None) if LIBRARY else get(f"{GRAPH}/sites/{site['id']}/drive", token).json()
 if drive is None:
-    raise SystemExit(f"Library '{library}' not found")
+    raise SystemExit(f"Library '{LIBRARY}' not found")
 
 # 4. Files in the folder
-folder = os.environ.get("SP_FOLDER", "").strip("/")
+folder = FOLDER.strip("/")
 path = f"root:/{folder}:/children" if folder else "root/children"
 items = get(f"{GRAPH}/drives/{drive['id']}/{path}?$top=20", token).json()["value"]
 print(f"4. '{drive['name']}/{folder}' - first {len(items)} item(s):")
