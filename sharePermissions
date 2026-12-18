@@ -1,0 +1,25 @@
+# 0. One-time module install (skip if already installed)
+Install-Module Microsoft.Graph -Scope CurrentUser
+
+# 1. Sign in (consent to Sites.FullControl.All when prompted)
+Connect-MgGraph -TenantId "<tenant id>" -Scopes "Sites.FullControl.All"
+
+# 2. Site id
+$site   = Invoke-MgGraphRequest -Method GET -Uri "https://graph.microsoft.com/v1.0/sites/duraserv.sharepoint.com:/sites/<sandbox site>"
+$siteId = $site.id
+
+# 3. Vendors library id
+$lists  = Invoke-MgGraphRequest -Method GET -Uri "https://graph.microsoft.com/v1.0/sites/$siteId/lists?`$select=id,displayName,webUrl"
+$listId = ($lists.value | Where-Object { $_.webUrl -like "*/Vendors" }).id
+"Site id: $siteId"
+"List id: $listId"
+
+# 4. Grant our app write access to the Vendors library
+$body = @{
+    roles     = @("write")
+    grantedTo = @{ application = @{ id = "<our client id>" } }
+} | ConvertTo-Json -Depth 5
+Invoke-MgGraphRequest -Method POST -Uri "https://graph.microsoft.com/beta/sites/$siteId/lists/$listId/permissions" -Body $body -ContentType "application/json"
+
+# 5. Check: our client id should be listed with "write"
+Invoke-MgGraphRequest -Method GET -Uri "https://graph.microsoft.com/beta/sites/$siteId/lists/$listId/permissions" | ConvertTo-Json -Depth 6
