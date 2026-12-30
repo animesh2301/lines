@@ -89,6 +89,12 @@ if WRITE_TEST:
     print(f"5. Uploaded - {up['webUrl']}")
     fields = call("PATCH", f"{GRAPH}/drives/{drive['id']}/items/{up['id']}"
                            f"/listItem/fields", token, json=FIELDS).json()
-    print("   Metadata set:")
-    for name in FIELDS:
-        print(f"   {name} = {fields.get(name)}")
+    print("   Metadata PATCH sent")
+
+    # 6. Read the file's metadata back from SharePoint to confirm it was saved
+    stored = call("GET", f"{GRAPH}/drives/{drive['id']}/items/{up['id']}"
+                         f"/listItem/fields", token).json()
+    print("6. Metadata in SharePoint (sent -> stored):")
+    for name, value in FIELDS.items():
+        mark = "OK" if str(stored.get(name)) == str(value) else "MISMATCH"
+        print(f"   {mark:8} {name}: {value!r} -> {stored.get(name)!r}")
